@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorting Visualizer</title>
+<style>
+  body { font-family: sans-serif; background:#111827; color:#fff; text-align:center; margin:0; padding:16px; }
+  #bars { display:flex; align-items:flex-end; justify-content:center; gap:2px; height:320px; margin:24px auto; max-width:900px; }
+  .bar { flex:1; background:#38bdf8; }
+  .controls { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center; }
+  button, select { font-size:16px; padding:10px 16px; border:0; border-radius:6px; cursor:pointer; }
+  :disabled { opacity:.5; }
+</style>
+</head>
+<body>
+  <h1>Sorting Visualizer</h1>
+  <div class="controls">
+    <select id="algo" aria-label="तरीका">
+      <option value="bubble">Bubble Sort</option>
+      <option value="selection">Selection Sort</option>
+      <option value="merge">Merge Sort</option>
+      <option value="quick">Quick Sort</option>
+    </select>
+    <label>Size <input type="range" id="size" min="10" max="80" value="30"></label>
+    <label>Speed <input type="range" id="speed" min="1" max="100" value="60"></label>
+    <button id="newArray">नई पट्टियाँ</button>
+    <button id="sort">सॉर्ट करें</button>
+  </div>
+  <div id="bars"></div>
+  <p id="msg"></p>
+
+<script>
+const $ = id => document.getElementById(id);
+let arr = [], bars = [];
+
+// नया रैंडम ऐरे बनाओ
+function createBars() {
+  $("bars").innerHTML = "";
+  $("msg").textContent = "";
+  arr = []; bars = [];
+  for (let i = 0; i < Number($("size").value); i++) {
+    arr.push(Math.floor(Math.random() * 300) + 20);
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.style.height = arr[i] + "px";
+    $("bars").appendChild(bar);
+    bars.push(bar);
+  }
+}
+
+// थोड़ा रुको, ताकि एनिमेशन दिखे (Speed ज़्यादा = इंतज़ार कम)
+const wait = () => new Promise(r => setTimeout(r, 205 - 2 * Number($("speed").value)));
+
+const paint = (i, color) => bars[i].style.background = color;
+const setValue = (i, v) => { arr[i] = v; bars[i].style.height = v + "px"; };
+
+// दो पट्टियों को लाल करके दिखाओ
+async function show(i, j) {
+  paint(i, "#f87171"); paint(j, "#f87171");
+  await wait();
+  paint(i, "#38bdf8"); paint(j, "#38bdf8");
+}
+
+function swap(i, j) {
+  const t = arr[i];
+  setValue(i, arr[j]);
+  setValue(j, t);
+}
+
+async function bubble() {
+  for (let i = 0; i < arr.length - 1; i++)
+    for (let j = 0; j < arr.length - 1 - i; j++) {
+      await show(j, j + 1);
+      if (arr[j] > arr[j + 1]) swap(j, j + 1);
+    }
+}
+
+async function selection() {
+  for (let i = 0; i < arr.length - 1; i++) {
+    let min = i;
+    for (let j = i + 1; j < arr.length; j++) {
+      await show(min, j);
+      if (arr[j] < arr[min]) min = j;
+    }
+    swap(i, min);
+  }
+}
+
+async function merge(lo = 0, hi = arr.length - 1) {
+  if (lo >= hi) return;
+  const mid = Math.floor((lo + hi) / 2);
+  await merge(lo, mid);
+  await merge(mid + 1, hi);
+  const left = arr.slice(lo, mid + 1), right = arr.slice(mid + 1, hi + 1);
+  let i = 0, j = 0, k = lo;
+  while (i < left.length || j < right.length) {
+    const takeLeft = j >= right.length || (i < left.length && left[i] <= right[j]);
+    setValue(k, takeLeft ? left[i++] : right[j++]);
+    await show(k, k);
+    k++;
+  }
+}
+
+async function quick(lo = 0, hi = arr.length - 1) {
+  if (lo >= hi) return;
+  const pivot = arr[hi];
+  let p = lo;
+  for (let j = lo; j < hi; j++) {
+    await show(j, hi);
+    if (arr[j] < pivot) swap(p++, j);
+  }
+  swap(p, hi);
+  await quick(lo, p - 1);
+  await quick(p + 1, hi);
+}
+
+const algorithms = { bubble, selection, merge, quick };
+
+// सॉर्टिंग के दौरान बाकी बटन बंद रखो
+const lock = on => ["sort", "newArray", "size", "algo"].forEach(id => $(id).disabled = on);
+
+$("sort").onclick = async () => {
+  lock(true);
+  $("msg").textContent = "";
+  await algorithms[$("algo").value]();
+  bars.forEach((_, i) => paint(i, "#4ade80"));
+  $("msg").textContent = "सॉर्ट हो गया!";
+  lock(false);
+};
+$("newArray").onclick = createBars;
+$("size").oninput = createBars;
+createBars();
+</script>
+</body>
+</html>
